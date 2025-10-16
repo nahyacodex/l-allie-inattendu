@@ -1,0 +1,869 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Heilanstalt Heidelberg - Terminal Sécurisé</title>
+    <style>
+        :root {
+            --bg-0: #0a0f14;
+            --bg-1: #0f151c;
+            --sheet: #121a22;
+            --ink-0: #e6edf3;
+            --ink-1: #9fb2c3;
+            --accent-1: #2dd4bf;
+            --accent-2: #60a5fa;
+            --alert: #ef4444;
+            --ok: #22c55e;
+            --line: #1f2a37;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;
+            background: var(--bg-0);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 30px 20px;
+            color: var(--ink-0);
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* Effet grésillement - bruit statique */
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.95' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.05'/%3E%3C/svg%3E");
+            opacity: 0.06;
+            pointer-events: none;
+            z-index: 1;
+            animation: grainShift 0.8s steps(4) infinite;
+        }
+
+        @keyframes grainShift {
+            0%, 100% { transform: translate(0, 0); }
+            25% { transform: translate(-2%, 2%); }
+            50% { transform: translate(2%, -2%); }
+            75% { transform: translate(-2%, -2%); }
+        }
+
+        /* Scanlines */
+        body::after {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: repeating-linear-gradient(
+                0deg,
+                transparent,
+                transparent 1px,
+                rgba(0, 0, 0, 0.08) 1px,
+                rgba(0, 0, 0, 0.08) 2px
+            );
+            pointer-events: none;
+            z-index: 1;
+            animation: scanlines 4s linear infinite;
+            opacity: 0.4;
+        }
+
+        @keyframes scanlines {
+            0% { transform: translateY(0); }
+            100% { transform: translateY(4px); }
+        }
+
+        /* FENÊTRE PRINCIPALE */
+        .window {
+            width: 100%;
+            max-width: 860px;
+            background: var(--bg-1);
+            border-radius: 10px;
+            box-shadow: 
+                0 50px 100px rgba(0, 0, 0, 0.7),
+                0 0 0 0.5px rgba(45, 212, 191, 0.08);
+            overflow: hidden;
+            position: relative;
+            z-index: 2;
+        }
+
+        /* TITLE BAR (style macOS) */
+        .titlebar {
+            background: linear-gradient(180deg, #1a2129 0%, #151b22 100%);
+            height: 52px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0 16px;
+            border-bottom: 1px solid var(--line);
+            position: relative;
+        }
+
+        /* Pastilles macOS (rouge/jaune/vert) */
+        .traffic-lights {
+            position: absolute;
+            left: 16px;
+            display: flex;
+            gap: 8px;
+        }
+
+        .dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.3);
+            cursor: default;
+        }
+
+        .dot.red { background: #ff5f57; }
+        .dot.yellow { background: #febc2e; }
+        .dot.green { background: #28c840; }
+
+        /* Titre de la fenêtre */
+        .window-title {
+            text-align: center;
+        }
+
+        .window-title h1 {
+            font-size: 13px;
+            font-weight: 500;
+            color: var(--ink-0);
+            letter-spacing: -0.01em;
+        }
+
+        .window-title p {
+            font-size: 10px;
+            color: var(--ink-1);
+            margin-top: 2px;
+        }
+
+        /* TOOLBAR */
+        .toolbar {
+            background: rgba(15, 21, 28, 0.8);
+            backdrop-filter: blur(8px);
+            height: 44px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 16px;
+            border-bottom: 1px solid rgba(31, 42, 55, 0.6);
+        }
+
+        .toolbar-left {
+            display: flex;
+            gap: 8px;
+        }
+
+        .toolbar-btn {
+            width: 24px;
+            height: 24px;
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 10px;
+            color: var(--ink-1);
+            cursor: default;
+        }
+
+        .search-field {
+            width: 200px;
+            height: 26px;
+            background: rgba(0, 0, 0, 0.2);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 6px;
+            padding: 0 10px 0 28px;
+            font-size: 12px;
+            color: var(--ink-1);
+            position: relative;
+        }
+
+        .search-field::before {
+            content: '🔍';
+            position: absolute;
+            left: 8px;
+            font-size: 11px;
+            opacity: 0.4;
+        }
+
+        /* CONTENU PRINCIPAL */
+        .content {
+            background: var(--sheet);
+            min-height: 520px;
+            padding: 32px;
+            position: relative;
+        }
+
+        /* Bandeau EKG */
+        .content::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: var(--accent-1);
+            opacity: 0.35;
+            clip-path: polygon(
+                0% 50%, 3% 50%, 4% 5%, 5% 95%, 6% 50%,
+                10% 50%, 11% 15%, 12% 85%, 13% 50%,
+                17% 50%, 18% 0%, 19% 100%, 20% 50%,
+                100% 50%
+            );
+            animation: ekgFlow 3.5s linear infinite;
+        }
+
+        @keyframes ekgFlow {
+            0% { transform: translateX(-100%); }
+            100% { transform: translateX(100%); }
+        }
+
+        /* Décoration confédérale */
+        .stamp {
+            position: absolute;
+            top: 20px;
+            right: 28px;
+            width: 95px;
+            height: 34px;
+            border: 2px solid rgba(239, 68, 68, 0.15);
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transform: rotate(-7deg);
+            font-size: 9px;
+            font-weight: 700;
+            letter-spacing: 1.3px;
+            color: rgba(239, 68, 68, 0.2);
+            pointer-events: none;
+        }
+
+        .barcode {
+            position: absolute;
+            bottom: 24px;
+            right: 28px;
+            width: 65px;
+            height: 20px;
+            background: repeating-linear-gradient(
+                90deg,
+                rgba(255, 255, 255, 0.06) 0px,
+                rgba(255, 255, 255, 0.06) 2px,
+                transparent 2px,
+                transparent 4px
+            );
+            border-radius: 2px;
+            opacity: 0.3;
+        }
+
+        /* Header interne */
+        .header {
+            text-align: center;
+            margin-bottom: 36px;
+            padding-bottom: 24px;
+            border-bottom: 1px solid rgba(31, 42, 55, 0.6);
+        }
+
+        .header h2 {
+            font-size: 16px;
+            font-weight: 500;
+            color: var(--ink-0);
+            margin-bottom: 6px;
+            letter-spacing: -0.01em;
+        }
+
+        .header p {
+            font-size: 12px;
+            color: var(--ink-1);
+        }
+
+        /* VUES */
+        .view {
+            display: none;
+        }
+
+        .view.active {
+            display: block;
+            animation: fadeSlide 180ms ease-out;
+        }
+
+        @keyframes fadeSlide {
+            from {
+                opacity: 0;
+                transform: translateY(-8px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .view-title {
+            font-size: 15px;
+            font-weight: 600;
+            color: var(--ink-0);
+            margin-bottom: 8px;
+            letter-spacing: -0.01em;
+        }
+
+        .view-desc {
+            font-size: 13px;
+            color: var(--ink-1);
+            margin-bottom: 24px;
+            line-height: 1.5;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 500;
+            font-size: 13px;
+            color: var(--ink-0);
+        }
+
+        input {
+            width: 100%;
+            padding: 13px 14px;
+            font-size: 16px;
+            border: 1px solid var(--line);
+            background: #0e141b;
+            color: var(--ink-0);
+            font-family: 'SF Mono', 'Courier New', monospace;
+            margin-bottom: 16px;
+            border-radius: 8px;
+            transition: all 150ms ease;
+            letter-spacing: 0.5px;
+        }
+
+        input:focus {
+            outline: 2px solid var(--accent-2);
+            outline-offset: 0;
+            border-color: var(--accent-2);
+        }
+
+        input.error {
+            border-color: var(--alert);
+            outline: 2px solid var(--alert);
+            animation: shake 120ms ease;
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            50% { transform: translateX(5px); }
+            75% { transform: translateX(-5px); }
+        }
+
+        input::placeholder {
+            color: var(--ink-1);
+            opacity: 0.3;
+        }
+
+        button {
+            width: 100%;
+            min-height: 44px;
+            padding: 12px 18px;
+            font-size: 14px;
+            font-weight: 600;
+            background: linear-gradient(180deg, #1a2532 0%, #131d28 100%);
+            color: var(--ink-0);
+            border: 1px solid #233244;
+            border-radius: 8px;
+            cursor: pointer;
+            letter-spacing: -0.01em;
+            transition: all 150ms ease;
+            font-family: inherit;
+            text-transform: uppercase;
+        }
+
+        button:hover:not(:disabled) {
+            background: linear-gradient(180deg, #1f2a3a 0%, #1a2532 100%);
+            border-color: var(--accent-2);
+            box-shadow: 0 0 20px rgba(96, 165, 250, 0.2);
+        }
+
+        button:active:not(:disabled) {
+            transform: scale(0.98);
+        }
+
+        button:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+
+        .error-message {
+            background: rgba(239, 68, 68, 0.08);
+            border-left: 3px solid var(--alert);
+            padding: 11px 13px;
+            margin-bottom: 16px;
+            font-size: 13px;
+            color: #fca5a5;
+            border-radius: 6px;
+            display: none;
+            line-height: 1.5;
+        }
+
+        .error-message.show {
+            display: block;
+            animation: fadeSlide 180ms ease-out;
+        }
+
+        .result-box {
+            background: rgba(34, 197, 94, 0.06);
+            border: 1px solid rgba(34, 197, 94, 0.25);
+            border-radius: 8px;
+            padding: 22px 18px;
+            margin-top: 24px;
+            line-height: 1.75;
+            font-size: 14px;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        .result-box.glitch {
+            animation: glitchFx 160ms ease;
+        }
+
+        @keyframes glitchFx {
+            0%, 100% { transform: translate(0); }
+            20% { transform: translate(-2px, 1px); }
+            40% { transform: translate(2px, -1px); }
+            60% { transform: translate(-1px, 1px); }
+            80% { transform: translate(1px, -1px); }
+        }
+
+        .protocol-header {
+            font-weight: 600;
+            color: var(--accent-1);
+            margin-bottom: 14px;
+            font-size: 15px;
+            opacity: 0;
+            animation: typewriter 1.6s steps(40) forwards;
+        }
+
+        @keyframes typewriter {
+            to { opacity: 1; }
+        }
+
+        .result-box p {
+            color: var(--ink-0);
+            margin: 0 0 12px 0;
+        }
+
+        .result-box p:last-child {
+            margin-bottom: 0;
+        }
+
+        .result-box strong {
+            color: var(--ok);
+            font-weight: 600;
+        }
+
+        .warning-text {
+            font-style: italic;
+            color: var(--ink-1);
+            font-size: 13px;
+            line-height: 1.6;
+            margin-top: 14px;
+            padding-top: 14px;
+            border-top: 1px solid rgba(45, 212, 191, 0.15);
+        }
+
+        .footer {
+            text-align: center;
+            margin-top: 32px;
+            font-size: 10px;
+            color: var(--ink-1);
+            opacity: 0.4;
+        }
+
+        @media (max-width: 768px) {
+            .content {
+                padding: 24px 20px;
+                min-height: 480px;
+            }
+
+            .toolbar {
+                padding: 0 12px;
+            }
+
+            .search-field {
+                width: 140px;
+            }
+
+            .stamp {
+                width: 80px;
+                height: 30px;
+                font-size: 8px;
+            }
+        }
+
+        *:focus-visible {
+            outline: 2px solid var(--accent-2);
+            outline-offset: 2px;
+        }
+
+        .result-box {
+            -webkit-touch-callout: none;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="window">
+        <!-- TITLE BAR -->
+        <div class="titlebar">
+            <div class="traffic-lights">
+                <div class="dot red"></div>
+                <div class="dot yellow"></div>
+                <div class="dot green"></div>
+            </div>
+            <div class="window-title">
+                <h1>Heilanstalt Heidelberg</h1>
+                <p>Confédération du Vieux Continent</p>
+            </div>
+        </div>
+
+        <!-- TOOLBAR -->
+        <div class="toolbar">
+            <div class="toolbar-left">
+                <div class="toolbar-btn">◀</div>
+                <div class="toolbar-btn">▶</div>
+            </div>
+            <input type="text" class="search-field" placeholder="Rechercher..." readonly>
+        </div>
+
+        <!-- CONTENU -->
+        <div class="content">
+            <div class="stamp">CONFIDENTIEL</div>
+            <div class="barcode"></div>
+
+            <div class="header">
+                <h2>Terminal d'Accès Sécurisé</h2>
+                <p>Division des Archives Mentales</p>
+            </div>
+
+            <!-- VUE 1 : CODE -->
+            <div id="view-code" class="view">
+                <h3 class="view-title">Code d'activation</h3>
+                <p class="view-desc">Veuillez saisir le code inscrit sur votre carte d'accès.</p>
+                
+                <div id="error-code" class="error-message" role="alert" aria-live="assertive"></div>
+                
+                <label for="input-code">Code d'accès</label>
+                <input 
+                    type="text" 
+                    id="input-code" 
+                    maxlength="4" 
+                    autocomplete="off" 
+                    placeholder="····"
+                    inputmode="numeric">
+                
+                <button onclick="validateCode()" type="button">Valider</button>
+            </div>
+
+            <!-- VUE 2 : MATRICULE -->
+            <div id="view-matricule" class="view">
+                <h3 class="view-title">Identification</h3>
+                <p class="view-desc">Service d'Identification Confédéral - Authentification requise.</p>
+                
+                <div id="error-matricule" class="error-message" role="alert" aria-live="assertive"></div>
+                
+                <label for="input-matricule">Numéro de matricule</label>
+                <input 
+                    type="text" 
+                    id="input-matricule" 
+                    autocomplete="off" 
+                    placeholder="0XXXXXXXXX"
+                    inputmode="numeric">
+                
+                <button onclick="validateMatricule()" type="button">Déverrouiller</button>
+            </div>
+
+            <!-- VUE 3 : RÉSULTAT -->
+            <div id="view-result" class="view">
+                <h3 class="view-title">Accès Autorisé</h3>
+                <p class="view-desc">Les données ont été extraites avec succès.</p>
+                
+                <div class="result-box" id="result-message"></div>
+            </div>
+
+            <div class="footer">
+                © Confédération du Vieux Continent – Division des Archives Secrets
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ============================================
+        // CONFIGURATION
+        // ============================================
+        
+        const VALID_CODE = "4387"; // Modifier ici pour changer le code
+        
+        const PLAYERS = [
+            { name: "Dr. Eline WEBER",      matricule: "033190968", role: "innocent" },
+            { name: "Dr. Nicolas MEYER",    matricule: "033210743", role: "innocent" },
+            { name: "Dr. Morgane BRANDT",   matricule: "033513777", role: "traitre"  },
+            { name: "Dr. Antoine SCHMIDT",  matricule: "033311586", role: "innocent" },
+            { name: "Dr. Axel BECKER",      matricule: "033715699", role: "traitre"  },
+            { name: "Pr. Tom HARTMANN",     matricule: "033614350", role: "innocent" },
+            { name: "Dr. Lucas JAKOB",      matricule: "033412234", role: "innocent" },
+            { name: "Dr. Lohan KRANTZ",     matricule: "033092538", role: "traitre"  },
+            { name: "Dr. Marjorie LAHM",    matricule: "033867394", role: "innocent" },
+            { name: "Dr. Pauline ULRICH",   matricule: "033490366", role: "innocent" },
+            { name: "Dr. Raphaël MULLER",   matricule: "033410082", role: "innocent" }
+        ];
+
+        // ============================================
+        // FONCTIONS UTILITAIRES
+        // ============================================
+
+        function normalizeMatricule(str) {
+            return str.replace(/[^0-9]/g, '');
+        }
+
+        function findPlayerByMatricule(matricule) {
+            const normalized = normalizeMatricule(matricule);
+            return PLAYERS.find(p => p.matricule === normalized) || null;
+        }
+
+        function pickRandomInnocentExcluding(currentMatricule) {
+            const normalizedCurrent = normalizeMatricule(currentMatricule);
+            const otherInnocents = PLAYERS.filter(p => 
+                p.role === "innocent" && p.matricule !== normalizedCurrent
+            );
+            
+            if (otherInnocents.length === 0) return null;
+            
+            const randomIndex = Math.floor(Math.random() * otherInnocents.length);
+            return otherInnocents[randomIndex];
+        }
+
+        function showError(elementId, message) {
+            const errorEl = document.getElementById(elementId);
+            errorEl.textContent = message;
+            errorEl.classList.add('show');
+            
+            const viewId = elementId.replace('error-', 'view-');
+            const input = document.querySelector(`#${viewId} input`);
+            if (input) {
+                input.classList.add('error');
+                setTimeout(() => input.classList.remove('error'), 120);
+            }
+        }
+
+        function hideError(elementId) {
+            const errorEl = document.getElementById(elementId);
+            errorEl.classList.remove('show');
+        }
+
+        function showView(viewId) {
+            document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+            const view = document.getElementById(viewId);
+            if (view) {
+                view.classList.add('active');
+            }
+        }
+
+        
+        // ============================================
+        // NOTIFICATION DISCORD AU SUCCÈS (pas de verrouillage)
+        // ============================================
+        async function notifyActivationDiscord({ cardId, matricule }) {
+            try {
+                const tail = (matricule || "").replace(/\D+/g, "").slice(-3); // 3 derniers chiffres
+                const text = `\uD83D\uDD14 Indice activé • Carte: ${cardId || "GLOBAL"} • Matricule: ***${tail} • ${new Date().toISOString()}`;
+                await fetch("https://discord.com/api/webhooks/1428359140727586847/lhbWS_Jr36neewjTFI4OaDyChZPzf8kGiJSBf1VpJuC0Ss2QWjKQy-6clsBgZ9pFtBNa", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ content: text })
+                });
+            } catch (e) {
+                // on ignore les erreurs de notif pour ne pas bloquer le jeu
+            }
+        }
+        function getCardId() {
+            const p = new URLSearchParams(location.search);
+            return p.get("card") || "GLOBAL-4387";
+        }
+// ============================================
+        // VALIDATION CODE
+        // ============================================
+        function validateCode() {
+            const input = document.getElementById('input-code');
+            const code = input.value.trim();
+            
+            hideError('error-code');
+            
+            if (code === VALID_CODE) {
+                showView('view-matricule');
+                setTimeout(() => {
+                    document.getElementById('input-matricule').focus();
+                }, 180);
+            } else {
+                showError('error-code', 'Code invalide — vérifiez la carte.');
+                input.value = '';
+                input.focus();
+            }
+        }
+
+        // ============================================
+        // VALIDATION MATRICULE
+        // ============================================
+        function validateMatricule() {
+            const input = document.getElementById('input-matricule');
+            const matricule = input.value.trim();
+            
+            hideError('error-matricule');
+            
+            const player = findPlayerByMatricule(matricule);
+            
+            if (!player) {
+                showError('error-matricule', 'Matricule inconnu. Vérifiez et réessayez.');
+                input.value = '';
+                input.focus();
+                return;
+            }
+            
+            const innocentTarget = pickRandomInnocentExcluding(matricule);
+            
+            const resultBox = document.getElementById('result-message');
+            
+            if (!innocentTarget) {
+                resultBox.innerHTML = 
+                    '<div class="protocol-header">Erreur Système</div>' +
+                    '<p>Aucune donnée innocente disponible. Les fichiers semblent corrompus.</p>';
+            } else {
+                resultBox.innerHTML = 
+                    '<div class="protocol-header">Protocole Fantôme activé</div>' +
+                    `<p>Nous avons vérifié nos fichiers. Le <strong>${innocentTarget.name}</strong> ` +
+                    `est au-dessus de tout soupçon. Vous pouvez lui faire confiance.</p>` +
+                    '<p class="warning-text">Un agent de la Confédération du Vieux Continent a été automatiquement informé de la découverte de cet indice. <strong>Veuillez restituer immédiatement la carte trouvée.</strong></p>';
+            }
+            
+            
+            // Notification Discord au moment du succès
+            try {
+                notifyActivationDiscord({ cardId: getCardId(), matricule });
+            } catch(e) {}
+    
+            showView('view-result');
+            
+            setTimeout(() => {
+                resultBox.classList.add('glitch');
+                setTimeout(() => resultBox.classList.remove('glitch'), 160);
+            }, 100);
+        }
+
+        // ============================================
+        // ÉVÉNEMENTS
+        // ============================================
+        
+        document.getElementById('input-code').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                validateCode();
+            }
+        });
+        
+        document.getElementById('input-matricule').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                validateMatricule();
+            }
+        });
+
+        document.getElementById('result-message').addEventListener('contextmenu', function(e) {
+            e.preventDefault();
+        });
+
+        // ============================================
+        // INITIALISATION
+        // ============================================
+        function init() {
+            showView('view-code');
+            document.getElementById('input-code').focus();
+        }
+
+        init();
+    </script>
+</body>
+</html>
+
+<!--
+============================================
+DOCUMENTATION & CONFIGURATION
+============================================
+
+📝 MODIFIER LE CODE D'ACTIVATION :
+Ligne 674 : const VALID_CODE = "4387";
+
+📝 MODIFIER LA LISTE DES JOUEURS :
+Lignes 676-688 : tableau PLAYERS
+Format : { name: "Nom", matricule: "chiffres", role: "innocent|traitre" }
+
+📝 AJUSTER L'EFFET DE GRÉSILLEMENT :
+- Ligne 37 : opacity: 0.06 → augmenter pour plus de bruit
+- Ligne 41 : animation: grainShift 0.8s → ralentir/accélérer
+- Ligne 60 : opacity: 0.4 → ajuster intensité des scanlines
+
+📝 AJUSTER LES ANIMATIONS :
+- Slide-in : ligne 417 (@keyframes fadeSlide) → 180ms
+- Typewriter : ligne 521 (@keyframes typewriter) → 1.6s
+- Glitch : ligne 509 (@keyframes glitchFx) → 160ms
+- EKG flow : ligne 214 (@keyframes ekgFlow) → 3.5s
+
+🧪 CHECKLIST DE TEST :
+
+1. ✅ Code erroné → message d'erreur + shake
+   - Entrer "0000" → "Code invalide"
+
+2. ✅ Code 4387 → passage à Identification
+   - Transition slide fluide
+
+3. ✅ Matricule valide → message avec AUTRE innocent
+   - Tester "033190968" (Dr. Weber)
+   - Le nom affiché doit être différent
+
+4. ✅ Matricule invalide → erreur
+   - Entrer "999999999" → "Matricule inconnu"
+
+5. ✅ Look & feel
+   - Grésillement subtil visible
+   - Pastilles macOS présentes
+   - Chrome de fenêtre cohérent
+   - Effet EKG animé
+
+6. ✅ Accessibilité
+   - Navigation au clavier
+   - Focus visibles
+   - ARIA live regions
+
+📝 FONCTIONNALITÉS IMPLÉMENTÉES :
+✅ Effet grésillement/bruit statique subtil
+✅ Scanlines animées
+✅ Chrome fenêtre style macOS (pastilles, toolbar)
+✅ Bandeau EKG animé
+✅ Normalisation matricules automatique
+✅ Exclusion garantie du joueur courant
+✅ Sélection aléatoire innocents
+✅ Message final avec avertissement restitution
+✅ Animations : shake, glitch, typewriter, slide
+✅ Accessibilité complète
+✅ Blocage clic droit/sélection sur résultat
+✅ Responsive mobile
+-->
